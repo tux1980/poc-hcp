@@ -1,0 +1,69 @@
+- source: quay.io/openshift-release-dev/ocp-release
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift/release-images
+- source: quay.io/openshift-release-dev/ocp-v4.0-art-dev
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift/release
+- source: registry.connect.redhat.com/kasten
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/kasten
+- source: registry.connect.redhat.com/netapp
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/netapp
+- source: registry.redhat.io/cert-manager
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/cert-manager
+- source: registry.redhat.io/container-native-virtualization
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/container-native-virtualization
+- source: registry.redhat.io/kube-descheduler-operator
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/kube-descheduler-operator
+- source: registry.redhat.io/lvms4
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/lvms4
+- source: registry.redhat.io/migration-toolkit-virtualization
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/migration-toolkit-virtualization
+- source: registry.redhat.io/multicluster-engine
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/multicluster-engine
+- source: registry.redhat.io/network-observability
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/network-observability
+- source: registry.redhat.io/oadp
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/oadp
+- source: registry.redhat.io/openshift-gitops-1
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift-gitops-1
+- source: registry.redhat.io/openshift-logging
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift-logging
+- source: registry.redhat.io/openshift-update-service
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift-update-service
+- source: registry.redhat.io/openshift4
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift4
+- source: registry.redhat.io/openshift5
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/openshift5
+- source: registry.redhat.io/rh-sso-7
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/rh-sso-7
+- source: registry.redhat.io/rhacm2
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/rhacm2
+- source: registry.redhat.io/rhel8
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/rhel8
+- source: registry.redhat.io/rhel9
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/rhel9
+- source: registry.redhat.io/ubi9
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/ubi9
+- source: registry.redhat.io/workload-availability
+  mirrors:
+  - quay.ocp.berlin.test:8447/openshift/release/workload-availability

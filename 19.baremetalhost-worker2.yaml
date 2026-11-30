@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hcp-worker2-bmc-secret
+  namespace: hardware-inventory
+type: Opaque
+stringData:
+  username: admin
+  password: redhat
+---
+apiVersion: metal3.io/v1alpha1
+kind: BareMetalHost
+metadata:
+  name: hcp-worker2
+  namespace: hardware-inventory
+  labels:
+    infraenvs.agent-install.openshift.io: hosted
+  annotations:
+    inspect.metal3.io: disabled
+    bmac.agent-install.openshift.io/hostname: hcp-worker2
+spec:
+  automatedCleaningMode: disabled
+  online: true
+  bootMACAddress: "52:54:00:aa:cc:33"
+  bmc:
+    address: redfish-virtualmedia+http://192.168.60.1:8000/redfish/v1/Systems/3437de74-f739-40fa-8c02-29f36e49e73e
+    credentialsName: hcp-worker2-bmc-secret
+    disableCertificateVerification: true

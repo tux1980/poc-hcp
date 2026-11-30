@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hcp-worker0-bmc-secret
+  namespace: hardware-inventory
+type: Opaque
+stringData:
+  username: admin
+  password: redhat
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hcp-worker1-bmc-secret
+  namespace: hardware-inventory
+type: Opaque
+stringData:
+  username: admin
+  password: redhat
+---
+apiVersion: metal3.io/v1alpha1
+kind: BareMetalHost
+metadata:
+  name: hcp-worker0
+  namespace: hardware-inventory
+  labels:
+    infraenvs.agent-install.openshift.io: hosted
+  annotations:
+    inspect.metal3.io: disabled
+    bmac.agent-install.openshift.io/hostname: hcp-worker0
+spec:
+  automatedCleaningMode: disabled
+  online: true
+  bootMACAddress: "52:54:00:aa:cc:31"
+  bmc:
+    address: redfish-virtualmedia+http://192.168.60.1:8000/redfish/v1/Systems/00ff1b01-3738-4c76-b8f0-153caf9e3464
+    credentialsName: hcp-worker0-bmc-secret
+    disableCertificateVerification: true
+---
+apiVersion: metal3.io/v1alpha1
+kind: BareMetalHost
+metadata:
+  name: hcp-worker1
+  namespace: hardware-inventory
+  labels:
+    infraenvs.agent-install.openshift.io: hosted
+  annotations:
+    inspect.metal3.io: disabled
+    bmac.agent-install.openshift.io/hostname: hcp-worker1
+spec:
+  automatedCleaningMode: disabled
+  online: true
+  bootMACAddress: "52:54:00:aa:cc:32"
+  bmc:
+    address: redfish-virtualmedia+http://192.168.60.1:8000/redfish/v1/Systems/4e76c412-9339-4e97-86e7-f4f042b5c5e1
+    credentialsName: hcp-worker1-bmc-secret
+    disableCertificateVerification: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: capi-provider-role
+  namespace: hardware-inventory
+rules:
+- apiGroups:
+  - agent-install.openshift.io
+  resources:
+  - agents
+  verbs:
+  - '*'

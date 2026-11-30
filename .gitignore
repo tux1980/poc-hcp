@@ -1,0 +1,17 @@
+# --- Real secrets (never commit) ---
+pull-secret*.json
+auth.json
+*kubeconfig*
+10.hostedcluster.yaml
+10.hostedcluster.yaml.bak
+
+# --- Binaries / large files ---
+*.tar.gz
+*.iso
+*.img
+*.qcow2
+rhcos/
+hcp-linux-amd64*
+
+# --- Third-party content ---
+hypershift-baremetal-lab/

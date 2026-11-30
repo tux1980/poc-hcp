@@ -1,0 +1,49 @@
+apiVersion: agent-install.openshift.io/v1beta1
+kind: InfraEnv
+metadata:
+  annotations:
+    infraenv.agent-install.openshift.io/enable-ironic-agent: "true"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"agent-install.openshift.io/v1beta1","kind":"InfraEnv","metadata":{"annotations":{},"name":"hosted","namespace":"hardware-inventory"},"spec":{"additionalNTPSources":["192.168.60.1"],"cpuArchitecture":"x86_64","nmStateConfigLabelSelector":{"matchLabels":{"infraenvs.agent-install.openshift.io":"hosted"}},"pullSecretRef":{"name":"pull-secret"},"sshAuthorizedKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA24qwm0hahXjrMIsrnWbt+gwkSleoPk2t5tOkJUeFTK root@storm4.coe.muc.redhat.com"}}
+  creationTimestamp: "2026-11-26T13:29:05Z"
+  finalizers:
+  - infraenv.agent-install.openshift.io/ai-deprovision
+  generation: 2
+  name: hosted
+  namespace: hardware-inventory
+  resourceVersion: "32461077"
+  uid: 9efaa05a-8941-4909-a802-6c6f2df12b85
+spec:
+  additionalNTPSources:
+  - 192.168.60.1
+  cpuArchitecture: x86_64
+  ignitionConfigOverride: '{"ignition":{"version":"3.1.0"},"storage":{"files":[{"path":"/etc/containers/policy.json","mode":420,"overwrite":true,"contents":{"source":"data:text/plain;charset=utf-8;base64,eyJkZWZhdWx0IjpbeyJ0eXBlIjoiaW5zZWN1cmVBY2NlcHRBbnl0aGluZyJ9XSwidHJhbnNwb3J0cyI6eyJkb2NrZXItZGFlbW9uIjp7IiI6W3sidHlwZSI6Imluc2VjdXJlQWNjZXB0QW55dGhpbmcifV19fX0="}}]}}'
+  ipxeScriptType: DiscoveryImageAlways
+  nmStateConfigLabelSelector:
+    matchLabels:
+      infraenvs.agent-install.openshift.io: hosted
+  pullSecretRef:
+    name: pull-secret
+  sshAuthorizedKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA24qwm0hahXjrMIsrnWbt+gwkSleoPk2t5tOkJUeFTK
+    root@storm4.coe.muc.redhat.com
+status:
+  agentLabelSelector:
+    matchLabels:
+      infraenvs.agent-install.openshift.io: hosted
+  bootArtifacts:
+    discoveryIgnitionURL: https://assisted-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/api/assisted-install/v2/infra-envs/8c1ed845-d320-46dd-8dd2-09a834251003/downloads/files?api_key=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpbmZyYV9lbnZfaWQiOiI4YzFlZDg0NS1kMzIwLTQ2ZGQtOGRkMi0wOWE4MzQyNTEwMDMifQ.3Q8O872mg_jFzpfww13cff2pgYxfdyo_PH19g0EWuFgB7m7SXJ-v7mCqiCNOzrtH2g5TLW8mO-oiqv9RTyQc3Q&file_name=discovery.ign
+    initrd: https://assisted-image-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/images/8c1ed845-d320-46dd-8dd2-09a834251003/pxe-initrd?api_key=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpbmZyYV9lbnZfaWQiOiI4YzFlZDg0NS1kMzIwLTQ2ZGQtOGRkMi0wOWE4MzQyNTEwMDMifQ.Y_pmLkv8NL6QhmIrRE30CFheIhHw-BB_3_VBrvMQu5kjOGCcu-2ykD6BB74vKIIdtdPfTV4znGmLkhw25pFwSw&arch=x86_64&version=4.22
+    ipxeScript: https://assisted-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/api/assisted-install/v2/infra-envs/8c1ed845-d320-46dd-8dd2-09a834251003/downloads/files?api_key=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpbmZyYV9lbnZfaWQiOiI4YzFlZDg0NS1kMzIwLTQ2ZGQtOGRkMi0wOWE4MzQyNTEwMDMifQ.Mf-XedQTgpylgefKoBpcnf6A6O1bB8WpETNYlIm6qJfo8HraAMl1MJusvBjuE2hvIqJxYLyAQVb6XOL6cheP8w&file_name=ipxe-script
+    kernel: https://assisted-image-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/boot-artifacts/kernel?arch=x86_64&version=4.22
+    rootfs: https://assisted-image-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/boot-artifacts/rootfs?arch=x86_64&version=4.22
+  conditions:
+  - lastTransitionTime: "2026-11-26T13:29:05Z"
+    message: 'InfraEnv is available: Image has been created'
+    reason: InfraEnvAvailable
+    status: "True"
+    type: ImageCreated
+  createdTime: "2026-11-26T16:25:35Z"
+  debugInfo:
+    eventsURL: https://assisted-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/api/assisted-install/v2/events?api_key=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpbmZyYV9lbnZfaWQiOiI4YzFlZDg0NS1kMzIwLTQ2ZGQtOGRkMi0wOWE4MzQyNTEwMDMifQ.9LR9Og1G2TqWNwwxByDtUPCiUwa1wacFcN_EgkjLbbISwxCxYTDDA0CZ3savuFOBANPxajrKf4WIiIsc0pGR4w&infra_env_id=8c1ed845-d320-46dd-8dd2-09a834251003
+    staticNetworkDownloadURL: https://assisted-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/api/assisted-install/v2/infra-envs/8c1ed845-d320-46dd-8dd2-09a834251003/downloads/files?api_key=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpbmZyYV9lbnZfaWQiOiI4YzFlZDg0NS1kMzIwLTQ2ZGQtOGRkMi0wOWE4MzQyNTEwMDMifQ.-at8Ph6RUY-YwVtZAgxQSdZZNo66NfnCwvZWnnJk42_nZ2aVnr8Jz0KOhV8ZWpAHf10CO5ujcW-mg33vfQYv_w&file_name=static-network-config
+  isoDownloadURL: https://assisted-image-service-multicluster-engine.apps.pb-poc.ocp.berlin.test/byapikey/eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpbmZyYV9lbnZfaWQiOiI4YzFlZDg0NS1kMzIwLTQ2ZGQtOGRkMi0wOWE4MzQyNTEwMDMifQ.CnluF-c1TekmeJV7s-4cotG2eVHF7YuO2eCtEMEef84PaeIIyCqVzqPt70UDl6zgtqo0LFc5sPB5GBvkMu5Xrg/4.22/x86_64/minimal.iso

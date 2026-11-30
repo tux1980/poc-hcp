@@ -1,0 +1,34 @@
+apiVersion: agent-install.openshift.io/v1beta1
+kind: AgentServiceConfig
+metadata:
+  name: agent
+spec:
+  databaseStorage:
+    storageClassName: netapp-nfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 10Gi
+  filesystemStorage:
+    storageClassName: netapp-nfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 20Gi
+  imageStorage:
+    storageClassName: netapp-nfs
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 10Gi
+  mirrorRegistryRef:
+    name: assisted-mirror-config
+  osImages:
+    - openshiftVersion: "4.22"
+      url: "http://192.168.60.1:8080/rhcos-9.8.20261026-0-live-iso.x86_64.iso"
+      rootFSUrl: "http://192.168.60.1:8080/rhcos-9.8.20261026-0-live-rootfs.x86_64.img"
+      cpuArchitecture: "x86_64"
+      version: "9.8.20261026-0"

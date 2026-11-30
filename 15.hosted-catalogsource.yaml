@@ -1,0 +1,12 @@
+{
+  "apiVersion": "operators.coreos.com/v1alpha1",
+  "kind": "CatalogSource",
+  "metadata": {
+    "name": "cs-redhat-operator-index-v4-22",
+    "namespace": "openshift-marketplace"
+  },
+  "spec": {
+    "image": "quay.ocp.berlin.test:8447/openshift/release/redhat/redhat-operator-index:v4.22",
+    "sourceType": "grpc"
+  }
+}

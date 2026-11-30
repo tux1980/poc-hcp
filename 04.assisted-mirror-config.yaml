@@ -1,0 +1,216 @@
+apiVersion: v1
+data:
+  ca-bundle.crt: |+
+    -----BEGIN CERTIFICATE-----
+    MIIFRjCCAy6gAwIBAgIUGM0M5yDBXg3afKcYWlOHnOhCV6MwDQYJKoZIhvcNAQEL
+    BQAwHzEdMBsGA1UEAwwUcXVheS5vY3AuYmVybGluLnRlc3QwHhcNMjYxMTA2MTMw
+    OTQzWhcNMjgxMTA1MTMwOTQzWjAfMR0wGwYDVQQDDBRxdWF5Lm9jcC5iZXJsaW4u
+    dGVzdDCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAKaTNoYXi+i6wLCX
+    DOwWBq6Yjr/yCloVABY80xDfMx/YIVyu9lWco6k+EtNW2RZwfqIMekuwyjcYoGUV
+    XsAvChl0RMOj6h8t7HlmLg2umwzMcBxapF1XH9gX6Fbhqw0XB+X2vJDNpNdS+Klg
+    STQpETHeJRUHJjP9k/mJ1t/sSjGC07+yQWeVbssRd28/K+KdG7ITsD0FYb8Sm4gb
+    RHJ0/0iGBit7kcsCo/g6AipzRc1Cspfi1sXtzyFWnmUd/xaHwA6K2CwhYrzjX54x
+    ETWafXbV8QUGNnoEyB4GSfZ6IF0LS6E6X5cztWkVQB2R0sPEZ2qu1t+JzN85xQc1
+    mdmJF/mN3M6kC2nY3eb44nn3eWlOtX2EhAhtFONzYNLOb4PR/lIN5Kwqb3MnwDy8
+    hsRw6Pr/zsjVCiL5GNemhWLhJBRQ6HXE5FSQZgS3VJIJ/E053P/Q4M5alQyIQs2f
+    CFhPvSmG0ucbzgWZNAB8XnCaNc7bAQKCb4rWOjnlfZOkMK0ECbXHfUTMy4jI7SgP
+    crBAK9bpqV6pX2MPA3KPEPl3yRKWpH/BhO6OESPCaggkN6GLitSVGBSaYMvVZAkR
+    n/5YHstFc+RCef54yLYyu+tgWjxsWdJj5baRegV2cM6nqYxspYIoqGqeO/A6LS5o
+    chicJJkD66/wXDU/X8QKi8pUeeKbAgMBAAGjejB4MB0GA1UdDgQWBBSwBAUQp2Lb
+    azv0S1pk8wBVmrzDfjAfBgNVHSMEGDAWgBSwBAUQp2Lbazv0S1pk8wBVmrzDfjAP
+    BgNVHRMBAf8EBTADAQH/MCUGA1UdEQQeMByCFHF1YXkub2NwLmJlcmxpbi50ZXN0
+    hwTAqDwBMA0GCSqGSIb3DQEBCwUAA4ICAQAqgb927LSZ3hHHuDS1AT3NKVxaZcBQ
+    SVGiw/MiZr4pSK1v2D5Vxtf1qE2Tkm14gf+pagIkzRzw+SshtBLgWkoChYcYG4U/
+    3LJbpfKcSCh0ITN02s9O3nFA9iTwwWzY9rz7aqGs4q5K5v4ElQwDgw9BIVHPcgFX
+    pYdswSMDJD/0q3jEPOJQ4iwu2vFMiAmXnGjK+YPCwe6UxApEu4TbUL20ykdlhWg0
+    Bg7wrBkZ3tfj3av4KN+F6Ah9GAgplt1TrfTU36eV3P30U71Tn0eG7xfTcwM0DeyV
+    GUNzWG0K9rlK4KHlzowrB42kqIqftKf46m/0Uv2jHeiphzW9QVUYGKIqv3ylATiE
+    Nu181H3JpPYcXNysjqQlwpjdhs4bxOn5T4S5YfqeTxFTbcNSbND/6MefaI4g3Pw8
+    kMsYtOHvQm0xVum5vWBsYwkNOCdlVMDaa1mDYu1E8qoDRNQ2fgz18H7hiGocVPmW
+    7eQVxPwd0ZB3Kq85UHVP1bxw3jIF/rgjifbgir2ms1otVqHONp5Kfhe2IYotze4b
+    E4VB4m7wtgJFgWl4gd0oeA18sGaS1NcD896L29vgsRay6CDvrseegHOGPyhyGKVs
+    jvbeoo/IoaMCwIWNvRpmfI+UVz9kXUkPuNalKNauHhnPMLunSbTvkLRZ1Wa/t2HT
+    Y8Qv5Svaj9UXnA==
+    -----END CERTIFICATE-----
+
+  registries.conf: |+
+    [[registry]]
+      prefix = ""
+      location = "quay.io/openshift-release-dev/ocp-release"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift/release-images"
+
+    [[registry]]
+      prefix = ""
+      location = "quay.io/openshift-release-dev/ocp-v4.0-art-dev"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift/release"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.connect.redhat.com/kasten"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/kasten"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.connect.redhat.com/netapp"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/netapp"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/cert-manager"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/cert-manager"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/container-native-virtualization"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/container-native-virtualization"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/kube-descheduler-operator"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/kube-descheduler-operator"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/migration-toolkit-virtualization"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/migration-toolkit-virtualization"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/multicluster-engine"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/multicluster-engine"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/network-observability"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/network-observability"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/oadp"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/oadp"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/openshift-gitops-1"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift-gitops-1"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/openshift-logging"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift-logging"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/openshift-update-service"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift-update-service"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/openshift4"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift4"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/openshift5"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/openshift5"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/rh-sso-7"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/rh-sso-7"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/rhacm2"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/rhacm2"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/rhel8"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/rhel8"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/rhel9"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/rhel9"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/ubi9"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/ubi9"
+
+    [[registry]]
+      prefix = ""
+      location = "registry.redhat.io/workload-availability"
+      mirror-by-digest-only = true
+
+      [[registry.mirror]]
+        location = "quay.ocp.berlin.test:8447/openshift/release/workload-availability"
+
+kind: ConfigMap
+metadata:
+  name: assisted-mirror-config
+  namespace: multicluster-engine

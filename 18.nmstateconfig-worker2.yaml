@@ -1,0 +1,76 @@
+apiVersion: agent-install.openshift.io/v1beta1
+kind: NMStateConfig
+metadata:
+  name: hcp-worker2
+  namespace: hardware-inventory
+  labels:
+    infraenvs.agent-install.openshift.io: hosted
+spec:
+  interfaces:
+    - name: enp1s0
+      macAddress: "52:54:00:aa:cc:33"
+    - name: enp2s0
+      macAddress: "52:54:00:aa:cc:43"
+    - name: enp3s0
+      macAddress: "52:54:00:aa:dd:33"
+  config:
+    interfaces:
+      - name: bond0
+        type: bond
+        state: up
+        mac-address: "52:54:00:aa:cc:33"
+        ipv4:
+          enabled: false
+        ipv6:
+          enabled: false
+        link-aggregation:
+          mode: active-backup
+          options:
+            miimon: "100"
+          port:
+            - enp1s0
+            - enp2s0
+      - name: bond0.40
+        type: vlan
+        state: up
+        vlan:
+          base-iface: bond0
+          id: 40
+        ipv4:
+          enabled: true
+          dhcp: false
+          address:
+            - ip: 192.168.60.33
+              prefix-length: 24
+        ipv6:
+          enabled: false
+      - name: enp3s0
+        type: ethernet
+        state: up
+        ipv4:
+          enabled: false
+        ipv6:
+          enabled: false
+      - name: enp3s0.100
+        type: vlan
+        state: up
+        vlan:
+          base-iface: enp3s0
+          id: 100
+        ipv4:
+          enabled: true
+          dhcp: false
+          address:
+            - ip: 192.168.70.33
+              prefix-length: 24
+        ipv6:
+          enabled: false
+    dns-resolver:
+      config:
+        server:
+          - 192.168.60.1
+    routes:
+      config:
+        - destination: 0.0.0.0/0
+          next-hop-address: 192.168.60.1
+          next-hop-interface: bond0.40

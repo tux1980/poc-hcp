@@ -1,0 +1,24 @@
+---
+apiVersion: metallb.io/v1beta1
+kind: MetalLB
+metadata:
+  name: metallb
+  namespace: metallb-system
+---
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: hosted-ingress-pool
+  namespace: metallb-system
+spec:
+  addresses:
+    - 192.168.60.41/32
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: hosted-ingress-l2
+  namespace: metallb-system
+spec:
+  ipAddressPools:
+    - hosted-ingress-pool
