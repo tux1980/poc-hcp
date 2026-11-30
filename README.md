@@ -379,6 +379,33 @@ spec:
   releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:03bc1715c33a8a6de571bb9845ac07f93eebcc03a5ff6182494fcbb6dfeb49a5
 ```
 
+<details>
+<summary>How we generated the file for all mirrored releases</summary>
+
+```bash
+: > 06.clusterimageset-mirror.yaml
+for v in $(skopeo list-tags --tls-verify=false \
+    docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
+    | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sed 's/-x86_64//' | sort -V); do
+  IMG=(ocgetclusterimagesetimg{v}-x86-64-appsub -o jsonpath='{.spec.releaseImage}')
+  cat <<EOF >> 06.clusterimageset-mirror.yaml
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img${v}-x86-64-mirror
+  labels:
+    visible: "true"
+    channel: stable
+    releaseTag: ${v}-x86_64
+spec:
+  releaseImage: ${IMG}
+EOF
+done
+```
+
+</details>
+
 ```bash
 oc apply -f 06.clusterimageset-mirror.yaml
 oc get clusterimageset -l visible=true | grep mirror
@@ -391,6 +418,6 @@ Notes:
 - The image still points to `quay.io/...@sha256:...`. That's correct: the ImageDigestMirrorSets redirect it to the mirror.
 - In the wizard, click **"Show all available versions"** and select a `4.22.xx-x86_64` release.
   Don't select `5.0.x` or `*-multi`.
-- The `hcp` CLI doesn't need a ClusterImageSet (it uses `--release-image` directly)
+- The `hcp` CLI doesn't need a ClusterImageSet (it uses `--release-image` directly).
 
 ---
