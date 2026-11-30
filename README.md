@@ -23,7 +23,7 @@ of this repository.
 3. [Install the Multicluster Engine (MCE)](#3-install-the-multicluster-engine-mce)
 4. [Configure the Bare Metal Operator](#4-configure-the-bare-metal-operator)
 5. [Assisted Service in a Disconnected Environment](#5-assisted-service-in-a-disconnected-environment)
-6. [Make the Mirrored Releases Visible (ClusterImageSet)](#6-make-the-mirrored-release-visible-clusterimageset)
+6. [Make the Mirrored Releases Visible (ClusterImageSet)](#6-make-the-mirrored-releases-visible-clusterimageset)
 7. [Worker VMs and Redfish BMC (sushy-tools)](#7-worker-vms-and-redfish-bmc-sushy-tools)
 8. [Hardware Inventory: NMStateConfig, InfraEnv, BareMetalHosts](#8-hardware-inventory-nmstateconfig-infraenv-baremetalhosts)
 9. [MetalLB on the Management Cluster](#9-metallb-on-the-management-cluster)
