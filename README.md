@@ -1,0 +1,378 @@
+# Hosted Control Planes on Bare Metal (Disconnected)
+
+> **Public repository / dedicated lab environment**
+>
+> This repository documents how we built an OpenShift **Hosted Control Plane (HCP)** cluster
+> with bare-metal workers in a **fully disconnected** environment.
+> The "bare-metal" workers are KVM virtual machines that are managed through an emulated BMC (Redfish).
+> The working directory used throughout this README is **`/var/poc-hcp`**.
+
+**Important:** All usernames, passwords, IP addresses and hostnames in this repository are freely chosen
+values for an isolated lab. Real secrets (pull secret, kubeconfigs, etcd encryption keys) are **not** part
+of this repository.
+
+**Related repository:** The management cluster used here was built in
+[tux1980/poc-berlin](https://github.com/tux1980/poc-berlin) (agent-based install, disconnected, Quay mirror, OSUS).
+
+---
+
+## Table of Contents
+
+1. [Overview](#1-overview)
+2. [Lab Environment](#2-lab-environment)
+3. [Install the Multicluster Engine (MCE)](#3-install-the-multicluster-engine-mce)
+4. [Configure the Bare Metal Operator](#4-configure-the-bare-metal-operator)
+5. [Assisted Service in a Disconnected Environment](#5-assisted-service-in-a-disconnected-environment)
+6. [Make the Mirrored Release Visible (ClusterImageSet)](#6-make-the-mirrored-release-visible-clusterimageset)
+7. [Worker VMs and Redfish BMC (sushy-tools)](#7-worker-vms-and-redfish-bmc-sushy-tools)
+8. [Hardware Inventory: NMStateConfig, InfraEnv, BareMetalHosts](#8-hardware-inventory-nmstateconfig-infraenv-baremetalhosts)
+9. [MetalLB on the Management Cluster](#9-metallb-on-the-management-cluster)
+10. [Create the Hosted Cluster](#10-create-the-hosted-cluster)
+11. [Access the Hosted Cluster and Configure Ingress](#11-access-the-hosted-cluster-and-configure-ingress)
+12. [DNS Pitfalls (and How We Fixed Them)](#12-dns-pitfalls-and-how-we-fixed-them)
+13. [Advanced Cluster Management (ACM) on Top of MCE](#13-advanced-cluster-management-acm-on-top-of-mce)
+14. [Make the Hosted Cluster Truly Disconnected](#14-make-the-hosted-cluster-truly-disconnected)
+15. [Node Configuration: MachineConfig and Tuned](#15-node-configuration-machineconfig-and-tuned)
+16. [Scaling the Hosted Cluster](#16-scaling-the-hosted-cluster)
+17. [Destroying the Hosted Cluster](#17-destroying-the-hosted-cluster)
+18. [Lessons Learned](#18-lessons-learned)
+19. [Open Topics](#19-open-topics)
+
+---
+
+## 1. Overview
+
+### What is a Hosted Control Plane?
+
+In a classic OpenShift cluster, the control plane (API server, etcd, controllers) runs on dedicated
+master nodes. With **Hosted Control Planes**, the control plane runs as **pods on a management cluster**.
+The hosted cluster itself only has worker nodes.
+
+```text
+┌──────────────────────────────────────────────────────┐
+│ Management cluster (3 compact nodes)                 │
+│   MCE + ACM, HyperShift operator, Assisted Service   │
+│   Namespace "hosted-hosted":                         │
+│     etcd, kube-apiserver, controllers, ... (pods)    │
+└──────────────────────────────────────────────────────┘
+                 │  API (MetalLB IP), Konnectivity
+                 ▼
+┌──────────────────────────────────────────────────────┐
+│ Hosted cluster "hosted": worker nodes only           │
+│   hcp-worker0, hcp-worker1 (+ hcp-worker2 as spare)  │
+│   installed by the Assisted Installer via Redfish    │
+└──────────────────────────────────────────────────────┘
+```
+
+Benefits: less hardware per cluster, fast cluster creation, and central operations of many clusters.
+
+### What this lab covers
+
+- MCE and ACM on an existing disconnected management cluster
+- Bare-metal workers booted through a **Redfish BMC** with **virtual media** (no manual ISO handling)
+- Static network configuration (bond + VLAN) during discovery
+- Everything disconnected: mirrored images, mirrored catalogs, local update service (OSUS)
+- Scaling (manual and automatic), MachineConfigs and Tuned profiles through NodePools
+
+We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/RHsyseng/hypershift-baremetal-lab)
+(branch `lab-4.18`) as a guide and adapted it to OCP 4.22 and a disconnected setup.
+
+### Software versions
+
+| Component | Version |
+|---|---|
+| OpenShift (management + hosted) | 4.22.22 |
+| Multicluster Engine (MCE) | 5.0.0 (channel `stable-5.0`) |
+| Advanced Cluster Management (ACM) | 5.0.0 |
+| MetalLB Operator | 4.22 |
+| RHCOS (discovery ISO) | 9.8.20261026-0 |
+| `hcp` CLI | from the MCE download route |
+
+### Repository layout
+
+| File / directory | Content |
+|---|---|
+| `01`–`02` | MCE operator and MCE instance |
+| `03`–`04` | Assisted Service and mirror configuration |
+| `05`–`07` | NMStateConfigs, InfraEnv, BareMetalHosts |
+| `08`–`09` | MetalLB on the management cluster |
+| `10.hostedcluster-live.json` | HostedCluster spec (without secrets) |
+| `11`–`13` | MetalLB and ingress inside the hosted cluster |
+| `14` | ACM instance (MultiClusterHub) |
+| `15`–`16` | Mirrored catalog and CA bundles for the hosted cluster |
+| `17` | Example MachineConfig |
+| `18`–`19` | Additional worker `hcp-worker2` |
+| `kvm/` | libvirt definitions of the worker VMs |
+| `mirror/` | `registries.conf`, image content sources, CA certificates |
+| `sushy/` | sushy-tools (Redfish emulator) configuration |
+
+---
+
+## 2. Lab Environment
+
+### Bastion / KVM host `storm4`
+
+`storm4` is a RHEL 9 server. It runs:
+
+- the KVM virtual machines (management cluster and HCP workers)
+- the libvirt network `ocp-net` with dnsmasq (DNS for the lab)
+- the Quay mirror registry `quay.ocp.berlin.test:8447`
+- an HTTP server for the RHCOS images (port `8080`)
+- sushy-tools as Redfish BMC (port `8000`)
+
+### IP plan
+
+The machine network is `192.168.60.0/24` on **VLAN 40**. The VLAN tag is set **inside** the nodes
+(bond0 → bond0.40). `storm4` reaches VLAN 40 through `virbr1.40` with explicit `/32` host routes.
+
+| Purpose | IP / name |
+|---|---|
+| storm4 (DNS, NTP, Quay, HTTP, Redfish) | `192.168.60.1` |
+| Management cluster API VIP | `192.168.60.10` (`api.pb-poc.ocp.berlin.test`) |
+| Management cluster nodes | `192.168.60.11`–`.13` |
+| Management cluster ingress VIP | `192.168.60.20` (`*.apps.pb-poc.ocp.berlin.test`) |
+| HCP workers `hcp-worker0` / `1` / `2` | `192.168.60.31` / `.32` / `.33` |
+| Hosted cluster API (MetalLB) | `192.168.60.40` (`api.hosted.ocp.berlin.test`) |
+| Hosted cluster ingress (MetalLB) | `192.168.60.41` (`*.apps.hosted.ocp.berlin.test`) |
+| VM network (VLAN 100) | `192.168.70.0/24` |
+
+**[LAB]** Add host routes for every new IP on VLAN 40:
+
+```bash
+nmcli connection modify virbr1.40 +ipv4.routes "192.168.60.31/32, 192.168.60.32/32, 192.168.60.33/32, 192.168.60.40/32, 192.168.60.41/32"
+nmcli device reapply virbr1.40
+```
+
+`device reapply` activates the routes without taking the interface down.
+
+### Disconnected setup
+
+The cluster nodes have **no internet access**. Only the NetApp storage is allowed:
+
+```bash
+iptables -I FORWARD 1 -o enp132s0f0 -s 192.168.60.0/24 -d 10.32.97.1,10.32.97.3 -j ACCEPT
+iptables -A FORWARD -o enp132s0f0 -s 192.168.60.0/24 -j DROP
+```
+
+Quick check from a node:
+
+```bash
+oc debug node/ocp4-node1.pb-poc.ocp.berlin.test -- chroot /host \
+  curl -s -m5 -o /dev/null -w "internet: %{http_code}\n" https://quay.io
+```
+
+Expected: `internet: 000`.
+
+### Working with two clusters
+
+We merged both kubeconfigs into one file with two short contexts, `mgmt` and `hosted`
+(see [chapter 11](#11-access-the-hosted-cluster-and-configure-ingress)). All commands in this README
+use `--context mgmt` or `--context hosted`.
+
+---
+
+## 3. Install the Multicluster Engine (MCE)
+
+MCE provides cluster lifecycle management, the **HyperShift operator** and the **Assisted Service**.
+
+### Step 1: Find the right channel and catalog
+
+In a disconnected cluster, the default catalog `redhat-operators` does not exist. Check which catalog
+and channel provide MCE:
+
+```bash
+oc get packagemanifest multicluster-engine -n openshift-marketplace \
+  -o jsonpath='{.status.catalogSource}{"  default: "}{.status.defaultChannel}{"\n"}'
+```
+
+In our lab: catalog `cs-redhat-operator-index-v4-22`, channel `stable-5.0`.
+
+### Step 2: Install the operator
+
+File: `01.create-mlo-objects.yaml` (Namespace, OperatorGroup, Subscription)
+
+```bash
+oc apply -f 01.create-mlo-objects.yaml
+oc get csv -n multicluster-engine -w | grep multicluster-engine
+```
+
+Wait until the phase is `Succeeded`.
+
+**Pitfall:** If the Subscription points to `source: redhat-operators`, it fails with
+`CatalogSourcesUnhealthy`. Always use your mirrored catalog.
+
+### Step 3: Create the MCE instance
+
+File: `02.create-mce-instance.yaml`
+
+```bash
+oc apply -f 02.create-mce-instance.yaml
+oc get mce -w
+```
+
+Wait until the status is `Available`. HyperShift is enabled by default.
+
+`availabilityConfig: Basic` runs one replica per component, which is enough for a lab.
+Use `High` for production hosting clusters.
+
+### Step 4: Check the HyperShift addon
+
+```bash
+oc get managedclusteraddons -n local-cluster hypershift-addon
+oc get pods -n hypershift
+```
+
+Expected: `AVAILABLE=True`, `DEGRADED=False`, and the `operator` pods running.
+
+---
+
+## 4. Configure the Bare Metal Operator
+
+The Bare Metal Operator (Metal3) only watches its own namespace by default. Our BareMetalHosts
+live in `hardware-inventory`, so it must watch **all** namespaces:
+
+```bash
+oc patch provisioning/provisioning-configuration \
+  -p '{"spec":{"watchAllNamespaces":true}}' --type merge
+
+oc get pods -n openshift-machine-api | grep metal3-baremetal-operator
+```
+
+The `metal3-baremetal-operator` pod restarts with the new setting.
+
+This only works on clusters installed with platform `BareMetal`
+(`oc get infrastructure cluster -o jsonpath='{.status.platformStatus.type}'`).
+
+---
+
+## 5. Assisted Service in a Disconnected Environment
+
+The Assisted Service builds the **discovery ISO** and installs the workers. In a disconnected
+environment it needs three things the connected lab doesn't need:
+
+1. The RHCOS ISO and rootfs from an **internal HTTP server**
+2. A **mirror configuration** (`registries.conf` + CA), so the agents pull from Quay
+3. An image **signature policy** fix for the discovery ISO (see [chapter 8](#8-hardware-inventory-nmstateconfig-infraenv-baremetalhosts))
+
+### Step 1: Find the matching RHCOS build
+
+The cluster knows which RHCOS build belongs to its release:
+
+```bash
+oc get configmap coreos-bootimages -n openshift-machine-config-operator \
+  -o jsonpath='{.data.stream}' | jq -r '
+  .architectures.x86_64.artifacts.metal.release,
+  .architectures.x86_64.artifacts.metal.formats.iso.disk.location,
+  .architectures.x86_64.artifacts.metal.formats.pxe.rootfs.location'
+```
+
+### Step 2: Download and verify (on storm4, which has internet)
+
+```bash
+mkdir -p /var/poc-hcp/rhcos && cd /var/poc-hcp/rhcos
+curl -LO -C - <ISO-URL from step 1>
+curl -LO -C - <ROOTFS-URL from step 1>
+
+# Compare with the checksums from the cluster
+oc get configmap coreos-bootimages -n openshift-machine-config-operator \
+  -o jsonpath='{.data.stream}' | jq -r '
+  .architectures.x86_64.artifacts.metal.formats.iso.disk.sha256,
+  .architectures.x86_64.artifacts.metal.formats.pxe.rootfs.sha256'
+sha256sum /var/poc-hcp/rhcos/*
+```
+
+### Step 3: Serve the files via HTTP
+
+```bash
+podman run -d --name rhcos-http --restart=always -p 8080:8080 \
+  -v /var/poc-hcp/rhcos:/var/www/html:z,ro \
+  registry.access.redhat.com/ubi9/httpd-24
+
+systemctl enable podman-restart.service
+```
+
+`podman-restart.service` makes sure `--restart=always` containers come back after a reboot.
+
+Test from a cluster node (not from storm4):
+
+```bash
+oc debug node/ocp4-node1.pb-poc.ocp.berlin.test -- chroot /host curl -sI \
+  http://192.168.60.1:8080/rhcos-9.8.20261026-0-live-iso.x86_64.iso | head -1
+```
+
+Expected: `HTTP/1.1 200 OK`.
+
+### Step 4: Build the mirror configuration
+
+We generate `registries.conf` from the cluster's existing ImageDigestMirrorSets, so the agents use
+exactly the same mirrors as the cluster:
+
+```bash
+cd /var/poc-hcp
+oc get idms -o json | jq -r '
+  [.items[].spec.imageDigestMirrors[]] | unique_by(.source)[] |
+  "[[registry]]\n  prefix = \"\"\n  location = \"\(.source)\"\n  mirror-by-digest-only = true\n\n  [[registry.mirror]]\n    location = \"\(.mirrors[0])\"\n"' \
+  > mirror/registries.conf
+
+oc get cm combined-registry-cas -n openshift-config -o json \
+  | jq -r '.data["quay.ocp.berlin.test..8447"]' > mirror/ca-bundle.crt
+```
+
+Create the ConfigMap (file `04.assisted-mirror-config.yaml`). The key names
+`registries.conf` and `ca-bundle.crt` are required:
+
+```bash
+oc create configmap assisted-mirror-config -n multicluster-engine \
+  --from-file=registries.conf=mirror/registries.conf \
+  --from-file=ca-bundle.crt=mirror/ca-bundle.crt \
+  --dry-run=client -o yaml > 04.assisted-mirror-config.yaml
+oc apply -f 04.assisted-mirror-config.yaml
+```
+
+### Step 5: Create the AgentServiceConfig
+
+File: `03.agentserviceconfig.yaml`
+
+Differences to the connected lab:
+
+| Field | Value |
+|---|---|
+| `storageClassName` | `netapp-nfs` (our only StorageClass) |
+| `osImages.url` / `rootFSUrl` | `http://192.168.60.1:8080/...` |
+| `mirrorRegistryRef` | `assisted-mirror-config` |
+| `imageStorage` | added, so ISOs survive pod restarts |
+
+```bash
+oc apply -f 03.agentserviceconfig.yaml
+oc wait agentserviceconfig/agent --for=condition=DeploymentsHealthy --timeout=600s
+oc get pods -n multicluster-engine --selector 'app in (assisted-image-service,assisted-service)'
+```
+
+Expected: `assisted-service` 2/2 and `assisted-image-service-0` 1/1.
+
+---
+
+## 6. Make the Mirrored Release Visible (ClusterImageSet)
+
+MCE creates a `ClusterImageSet` for every known release. Only releases with the label
+`visible=true` show up in the wizard and in `hcp`.
+
+Make sure **only the release that is in your mirror** is visible. In our case that's the
+management cluster's own release (same digest, so it's guaranteed to be mirrored):
+
+```bash
+oc get clusterversion version -o jsonpath='{.status.desired.image}{"\n"}'
+
+oc label clusterimageset img4.22.22-x86-64-appsub visible=true --overwrite
+oc label clusterimageset img4.22.22-multi-appsub visible=false --overwrite
+oc label clusterimageset img5.0.1-multi-appsub visible=false --overwrite
+
+oc get clusterimageset -l visible=true
+```
+
+Expected: only `img4.22.22-x86-64-appsub`.
+
+**Why hide the `multi` images?** They are multi-architecture payloads. oc-mirror usually mirrors
+`x86_64` only, so a `multi` release would fail to pull.
+
+---
