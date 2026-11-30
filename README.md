@@ -355,62 +355,16 @@ Expected: `assisted-service` 2/2 and `assisted-image-service-0` 1/1.
 
 ## 6. Make the Mirrored Releases Visible (ClusterImageSet)
 
-The hosted cluster wizard only offers releases that have a `ClusterImageSet` with the label
-`visible=true`. MCE creates one ClusterImageSet for **every** known release (all 4.22.x and 5.0.x,
-x86_64 and multi-arch), named `img<version>-<arch>-appsub`.
+The hosted cluster wizard only shows releases that have a `ClusterImageSet` with the label `visible=true`.
 
-**The problem in a disconnected environment:**
+MCE creates its own ClusterImageSets (`img<version>-<arch>-appsub`) and decides which ones are visible.
+In a disconnected environment, these are often releases that are **not in your mirror** (e.g. `5.0.x` or `*-multi`).
+Manual label changes on MCE's sets are reset automatically.
 
-- MCE decides which of its own `*-appsub` sets are visible. Manual label changes on them are
-  **reset** by MCE's cluster-image-set-controller.
-- The releases MCE marks as visible (e.g. `5.0.1`, `*-multi`) are usually **not in your mirror**.
-  Selecting them in the wizard fails with image pull errors.
+**Solution:** Create your own ClusterImageSets for the releases that are in your mirror.
+MCE does not touch them.
 
-**The solution:** Create **your own** ClusterImageSets for exactly the releases that are in your
-mirror. MCE does not manage custom-named sets, so their `visible` label stays.
-
-### Step 1: Find the releases in your mirror
-
-```bash
-skopeo list-tags --tls-verify=false \
-  docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
-  | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sort -V
-```
-
-In our lab: `4.22.18` to `4.22.22`.
-
-### Step 2: Create one visible ClusterImageSet per mirrored release
-
-File: `06.clusterimageset-mirror.yaml`
-
-The loop takes the digest from MCE's matching `x86-64-appsub` set (same release, same digest)
-and writes a custom set with the suffix `-mirror`:
-
-```bash
-cd /var/poc-hcp
-: > 06.clusterimageset-mirror.yaml
-for v in $(skopeo list-tags --tls-verify=false \
-    docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
-    | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sed 's/-x86_64//' | sort -V); do
-  IMG=(ocgetclusterimagesetimg{v}-x86-64-appsub -o jsonpath='{.spec.releaseImage}')
-  cat <<EOF >> 06.clusterimageset-mirror.yaml
----
-apiVersion: hive.openshift.io/v1
-kind: ClusterImageSet
-metadata:
-  name: img${v}-x86-64-mirror
-  labels:
-    visible: "true"
-spec:
-  releaseImage: ${IMG}
-EOF
-done
-
-oc apply -f 06.clusterimageset-mirror.yaml
-oc get clusterimageset | grep mirror
-```
-
-Example of one entry:
+File: `06.clusterimageset-mirror.yaml` (one entry per mirrored release, here `4.22.18` to `4.22.22`)
 
 ```yaml
 apiVersion: hive.openshift.io/v1
@@ -419,24 +373,24 @@ metadata:
   name: img4.22.22-x86-64-mirror
   labels:
     visible: "true"
+    channel: stable
+    releaseTag: 4.22.22-x86_64
 spec:
   releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:03bc1715c33a8a6de571bb9845ac07f93eebcc03a5ff6182494fcbb6dfeb49a5
 ```
 
-The release image still points to `quay.io/...@sha256:...`. That's correct: the
-ImageDigestMirrorSets redirect digest-based pulls to Quay.
+```bash
+oc apply -f 06.clusterimageset-mirror.yaml
+oc get clusterimageset -l visible=true | grep mirror
+```
 
-### Step 3: Select the release in the wizard
+Notes:
 
-**All Clusters → Infrastructure → Clusters → Create cluster → Host inventory → Hosted**
-
-- The section **"Latest releases"** only shows the highest visible versions, so `5.0.1` and
-  `*-multi` may appear there first.
-- Click **"Show all available versions"** and select one of the `4.22.xx` releases.
-
-**Never select `5.0.x` or `*-multi`** in this lab. They are not in the mirror.
-
-**Note:** Hosted clusters created with the `hcp` CLI don't need a ClusterImageSet. They reference the
-release image directly (`--release-image ...@sha256:...`), see [chapter 10](#10-create-the-hosted-cluster).
+- **`releaseTag` is required.** Without it, the wizard does not show the release.
+- Take the digest from MCE's matching set: `oc get clusterimageset img4.22.22-x86-64-appsub -o jsonpath='{.spec.releaseImage}'`
+- The image still points to `quay.io/...@sha256:...`. That's correct: the ImageDigestMirrorSets redirect it to the mirror.
+- In the wizard, click **"Show all available versions"** and select a `4.22.xx-x86_64` release.
+  Don't select `5.0.x` or `*-multi`.
+- The `hcp` CLI doesn't need a ClusterImageSet (it uses `--release-image` directly)
 
 ---
