@@ -147,21 +147,22 @@ nmcli device reapply virbr1.40
 
 ### Disconnected setup
 
-The cluster nodes have **no internet access**. Only the NetApp storage is allowed:
+The cluster nodes have **no internet access**. Only the NetApp storage is allowed:  
+We did this already in the previous GitHub Repo (poc-berlin, airgapped OCP+V Cluster)
 
 ```bash
 iptables -I FORWARD 1 -o enp132s0f0 -s 192.168.60.0/24 -d 10.32.97.1,10.32.97.3 -j ACCEPT
 iptables -A FORWARD -o enp132s0f0 -s 192.168.60.0/24 -j DROP
 ```
 
-Quick check from a node:
+Quick check from a node (Or just ping from a node, up to you!):
 
 ```bash
 oc debug node/ocp4-node1.pb-poc.ocp.berlin.test -- chroot /host \
   curl -s -m5 -o /dev/null -w "internet: %{http_code}\n" https://quay.io
 ```
 
-Expected: `internet: 000`.
+Expected: `internet: 000`. Means "000" - No Internet!
 
 ### Working with two clusters
 
@@ -352,27 +353,90 @@ Expected: `assisted-service` 2/2 and `assisted-image-service-0` 1/1.
 
 ---
 
-## 6. Make the Mirrored Release Visible (ClusterImageSet)
+## 6. Make the Mirrored Releases Visible (ClusterImageSet)
 
-MCE creates a `ClusterImageSet` for every known release. Only releases with the label
-`visible=true` show up in the wizard and in `hcp`.
+The hosted cluster wizard only offers releases that have a `ClusterImageSet` with the label
+`visible=true`. MCE creates one ClusterImageSet for **every** known release (all 4.22.x and 5.0.x,
+x86_64 and multi-arch), named `img<version>-<arch>-appsub`.
 
-Make sure **only the release that is in your mirror** is visible. In our case that's the
-management cluster's own release (same digest, so it's guaranteed to be mirrored):
+**The problem in a disconnected environment:**
+
+- MCE decides which of its own `*-appsub` sets are visible. Manual label changes on them are
+  **reset** by MCE's cluster-image-set-controller.
+- The releases MCE marks as visible (e.g. `5.0.1`, `*-multi`) are usually **not in your mirror**.
+  Selecting them in the wizard fails with image pull errors.
+
+**The solution:** Create **your own** ClusterImageSets for exactly the releases that are in your
+mirror. MCE does not manage custom-named sets, so their `visible` label stays.
+
+### Step 1: Find the releases in your mirror
 
 ```bash
-oc get clusterversion version -o jsonpath='{.status.desired.image}{"\n"}'
-
-oc label clusterimageset img4.22.22-x86-64-appsub visible=true --overwrite
-oc label clusterimageset img4.22.22-multi-appsub visible=false --overwrite
-oc label clusterimageset img5.0.1-multi-appsub visible=false --overwrite
-
-oc get clusterimageset -l visible=true
+skopeo list-tags --tls-verify=false \
+  docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
+  | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sort -V
 ```
 
-Expected: only `img4.22.22-x86-64-appsub`.
+In our lab: `4.22.18` to `4.22.22`.
 
-**Why hide the `multi` images?** They are multi-architecture payloads. oc-mirror usually mirrors
-`x86_64` only, so a `multi` release would fail to pull.
+### Step 2: Create one visible ClusterImageSet per mirrored release
+
+File: `06.clusterimageset-mirror.yaml`
+
+The loop takes the digest from MCE's matching `x86-64-appsub` set (same release, same digest)
+and writes a custom set with the suffix `-mirror`:
+
+```bash
+cd /var/poc-hcp
+: > 06.clusterimageset-mirror.yaml
+for v in $(skopeo list-tags --tls-verify=false \
+    docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
+    | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sed 's/-x86_64//' | sort -V); do
+  IMG=(ocgetclusterimagesetimg{v}-x86-64-appsub -o jsonpath='{.spec.releaseImage}')
+  cat <<EOF >> 06.clusterimageset-mirror.yaml
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img${v}-x86-64-mirror
+  labels:
+    visible: "true"
+spec:
+  releaseImage: ${IMG}
+EOF
+done
+
+oc apply -f 06.clusterimageset-mirror.yaml
+oc get clusterimageset | grep mirror
+```
+
+Example of one entry:
+
+```yaml
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img4.22.22-x86-64-mirror
+  labels:
+    visible: "true"
+spec:
+  releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:03bc1715c33a8a6de571bb9845ac07f93eebcc03a5ff6182494fcbb6dfeb49a5
+```
+
+The release image still points to `quay.io/...@sha256:...`. That's correct: the
+ImageDigestMirrorSets redirect digest-based pulls to Quay.
+
+### Step 3: Select the release in the wizard
+
+**All Clusters → Infrastructure → Clusters → Create cluster → Host inventory → Hosted**
+
+- The section **"Latest releases"** only shows the highest visible versions, so `5.0.1` and
+  `*-multi` may appear there first.
+- Click **"Show all available versions"** and select one of the `4.22.xx` releases.
+
+**Never select `5.0.x` or `*-multi`** in this lab. They are not in the mirror.
+
+**Note:** Hosted clusters created with the `hcp` CLI don't need a ClusterImageSet. They reference the
+release image directly (`--release-image ...@sha256:...`), see [chapter 10](#10-create-the-hosted-cluster).
 
 ---
