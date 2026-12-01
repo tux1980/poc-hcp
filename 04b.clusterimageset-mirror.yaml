@@ -1,0 +1,55 @@
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img4.22.18-x86-64-mirror
+  labels:
+    visible: "true"
+    channel: stable
+    releaseTag: 4.22.18-x86_64
+spec:
+  releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:909845d984190b49c97182be33f3919446fa2bdb44fd362046e45a98c55f3c53
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img4.22.19-x86-64-mirror
+  labels:
+    visible: "true"
+    channel: stable
+    releaseTag: 4.22.19-x86_64
+spec:
+  releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:c02df63adabc70ed309853f200a1e3cfd4ef38edf00fc2a3f832d5f99e8165eb
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img4.22.20-x86-64-mirror
+  labels:
+    visible: "true"
+    channel: stable
+    releaseTag: 4.22.20-x86_64
+spec:
+  releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:de2f336eccccd7fb1ea129be52c9f0707c4f76e22c470c044fcbbe25cc77f813
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img4.22.21-x86-64-mirror
+  labels:
+    visible: "true"
+    channel: stable
+    releaseTag: 4.22.21-x86_64
+spec:
+  releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:828fa71fe839d280cd731271d04917c5a5ca7f7ce49dd68e3eb1a5d37f9f7f02
+---
+apiVersion: hive.openshift.io/v1
+kind: ClusterImageSet
+metadata:
+  name: img4.22.22-x86-64-mirror
+  labels:
+    visible: "true"
+    channel: stable
+    releaseTag: 4.22.22-x86_64
+spec:
+  releaseImage: quay.io/openshift-release-dev/ocp-release@sha256:03bc1715c33a8a6de571bb9845ac07f93eebcc03a5ff6182494fcbb6dfeb49a5

@@ -100,7 +100,7 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 | `03`–`04a` | Assisted Service and mirror configuration |
 | `04b` | Visible ClusterImageSets for the mirrored releases |
 | `05`–`07` | NMStateConfigs, InfraEnv, BareMetalHosts |
-| `06.clusterimageset-mirror.yaml` | Visible ClusterImageSets for the mirrored releases |
+| `04b.clusterimageset-mirror.yaml` | Visible ClusterImageSets for the mirrored releases |
 | `08`–`09` | MetalLB on the management cluster |
 | `10.hostedcluster-live.json` | HostedCluster spec (without secrets) |
 | `11`–`13` | MetalLB and ingress inside the hosted cluster |
@@ -331,15 +331,15 @@ oc get cm combined-registry-cas -n openshift-config -o json \
   | jq -r '.data["quay.ocp.berlin.test..8447"]' > mirror/ca-bundle.crt
 ```
 
-Create the ConfigMap (file `04.assisted-mirror-config.yaml`). The key names
+Create the ConfigMap (file `04a.assisted-mirror-config.yaml`). The key names
 `registries.conf` and `ca-bundle.crt` are required:
 
 ```bash
 oc create configmap assisted-mirror-config -n multicluster-engine \
   --from-file=registries.conf=mirror/registries.conf \
   --from-file=ca-bundle.crt=mirror/ca-bundle.crt \
-  --dry-run=client -o yaml > 04.assisted-mirror-config.yaml
-oc apply -f 04.assisted-mirror-config.yaml
+  --dry-run=client -o yaml > 04a.assisted-mirror-config.yaml
+oc apply -f 04a.assisted-mirror-config.yaml
 ```
 
 ### Step 5: Create the AgentServiceConfig
@@ -376,7 +376,7 @@ Manual label changes on MCE's sets are reset automatically.
 **Solution:** Create your own ClusterImageSets for the releases that are in your mirror.
 MCE does not touch them.
 
-File: `06.clusterimageset-mirror.yaml` (one entry per mirrored release, here `4.22.18` to `4.22.22`)
+File: `04b.clusterimageset-mirror.yaml` (one entry per mirrored release, here `4.22.18` to `4.22.22`)
 
 ```yaml
 apiVersion: hive.openshift.io/v1
@@ -395,12 +395,12 @@ spec:
 <summary>How we generated the file for all mirrored releases</summary>
 
 ```bash
-: > 06.clusterimageset-mirror.yaml
+: > 04b.clusterimageset-mirror.yaml
 for v in $(skopeo list-tags --tls-verify=false \
     docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
     | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sed 's/-x86_64//' | sort -V); do
   IMG=(ocgetclusterimagesetimg{v}-x86-64-appsub -o jsonpath='{.spec.releaseImage}')
-  cat <<EOF >> 06.clusterimageset-mirror.yaml
+  cat <<EOF >> 04b.clusterimageset-mirror.yaml
 ---
 apiVersion: hive.openshift.io/v1
 kind: ClusterImageSet
@@ -419,7 +419,7 @@ done
 </details>
 
 ```bash
-oc apply -f 06.clusterimageset-mirror.yaml
+oc apply -f 04b.clusterimageset-mirror.yaml
 oc get clusterimageset -l visible=true | grep mirror
 ```
 
