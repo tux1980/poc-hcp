@@ -16,7 +16,7 @@ of this repository.
 
 ---
 
-## Table of Contents
+
 
 ## Table of Contents
 
@@ -116,7 +116,8 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 
 - [What are hosted control planes? (Red Hat)](https://www.redhat.com/en/topics/containers/what-are-hosted-control-planes)
 - [Demystify the architecture of OpenShift hosted control planes](https://developers.redhat.com/articles/2026/07/08/demystify-architecture-openshift-hosted-control-planes)
-- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)  
+- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+
 ---
 
 ## 2. Lab Environment
@@ -532,6 +533,8 @@ up 15 hours, 31 minutes
 ### Further reading
 
 - [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+
+
 
 ---
 
