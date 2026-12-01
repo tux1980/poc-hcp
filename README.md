@@ -18,6 +18,8 @@ of this repository.
 
 ## Table of Contents
 
+## Table of Contents
+
 1. [Overview](#1-overview)
 2. [Lab Environment](#2-lab-environment)
 3. [Install the Multicluster Engine (MCE)](#3-install-the-multicluster-engine-mce)
@@ -34,9 +36,11 @@ of this repository.
 14. [Make the Hosted Cluster Truly Disconnected](#14-make-the-hosted-cluster-truly-disconnected)
 15. [Node Configuration: MachineConfig and Tuned](#15-node-configuration-machineconfig-and-tuned)
 16. [Scaling the Hosted Cluster](#16-scaling-the-hosted-cluster)
-17. [Destroying the Hosted Cluster](#17-destroying-the-hosted-cluster)
-18. [Lessons Learned](#18-lessons-learned)
-19. [Open Topics](#19-open-topics)
+17. [OpenShift on OpenShift (KubeVirt Hosted Cluster)](#17-openshift-on-openshift-kubevirt-hosted-cluster)
+18. [Destroying the Hosted Cluster](#18-destroying-the-hosted-cluster)
+19. [Lessons Learned](#19-lessons-learned)
+20. [Open Topics](#20-open-topics)
+21. [References](#21-references)
 
 ---
 
@@ -108,6 +112,11 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 | `mirror/` | `registries.conf`, image content sources, CA certificates |
 | `sushy/` | sushy-tools (Redfish emulator) configuration |
 
+### Further reading
+
+- [What are hosted control planes? (Red Hat)](https://www.redhat.com/en/topics/containers/what-are-hosted-control-planes)
+- [Demystify the architecture of OpenShift hosted control planes](https://developers.redhat.com/articles/2026/07/08/demystify-architecture-openshift-hosted-control-planes)
+- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
 ---
 
 ## 2. Lab Environment
@@ -423,3 +432,106 @@ Notes:
 - The `hcp` CLI doesn't need a ClusterImageSet (it uses `--release-image` directly).
 
 ---
+
+## 15. Node Configuration: MachineConfig and Tuned
+
+In a hosted cluster, `MachineConfig` and `Tuned` are **not** applied inside the cluster.
+Node configuration is done from the **management cluster**:
+
+1. Wrap the `MachineConfig` or `Tuned` object in a **ConfigMap** in the HostedCluster namespace (`hosted`)
+2. Reference the ConfigMap in the **NodePool**
+3. The NodePool rolls the change out to all its workers, and to every worker added later
+
+This is by design: the cluster service provider controls the node configuration, not the hosted cluster admin.
+
+### InPlace vs. Replace
+
+The NodePool's `upgradeType` decides how changes are rolled out:
+
+| | **InPlace** (our lab) | **Replace** |
+|---|---|---|
+| What happens | The existing node is drained, reconfigured and rebooted | A new node is installed, then the old one is removed |
+| Extra hardware | None | One spare host (free agent) per node in rollout |
+| Duration | One reboot per node | One full installation per node |
+| Typical use | Bare metal, on-premise | Cloud, KubeVirt |
+
+```bash
+oc --context mgmt get nodepool hosted -n hosted -o jsonpath='{.spec.management.upgradeType}{"\n"}'
+```
+
+**Important:** `upgradeType` cannot be changed after the NodePool is created.
+
+### Example 1: MachineConfig (test file on every worker)
+
+File: `17.hosted-machineconfig.yaml` writes `/var/tmp/testfile.txt` on every worker.
+
+```bash
+oc --context mgmt apply -f 17.hosted-machineconfig.yaml
+oc --context mgmt patch nodepool hosted -n hosted --type=merge \
+  -p '{"spec":{"config":[{"name":"hosted-cluster-example-mc"}]}}'
+```
+
+### Example 2: Tuned profile (hugepages)
+
+File: `20.hosted-tuned-hugepages.yaml` adds the kernel argument for **50 hugepages of 2 MB**.
+Hugepages are typical for VM workloads with OpenShift Virtualization.
+
+```bash
+oc --context mgmt apply -f 20.hosted-tuned-hugepages.yaml
+oc --context mgmt patch nodepool hosted -n hosted --type=merge \
+  -p '{"spec":{"tuningConfig":[{"name":"hosted-cluster-example-tuned"}]}}'
+```
+
+### Watch the rollout
+
+```bash
+watch -n 30 "oc --context mgmt get nodepool hosted -n hosted; oc --context hosted get nodes"
+```
+
+- `UPDATINGCONFIG True` while the rollout runs
+- One worker at a time shows `SchedulingDisabled`, reboots and returns `Ready`
+- Done when `UPDATINGCONFIG` is `False` again
+
+**Note:** The node `AGE` does not change after a reboot. It shows when the node joined the cluster.
+Use `uptime` on the node to see the last reboot.
+
+### Verify
+
+<details>
+<summary>Check test file, hugepages and last reboot on every worker</summary>
+
+```bash
+for n in $(oc --context hosted get nodes -o name); do
+  echo "=== $n"
+  oc --context hosted debug $n -- chroot /host sh -c '
+    ls -l /var/tmp/testfile.txt
+    grep HugePages_Total /proc/meminfo
+    grep -o "hugepages[^ ]*" /proc/cmdline
+    uptime -p' 2>/dev/null
+done
+```
+
+Our result on both workers:
+
+```text
+-rw-r--r--. 1 root root 9 ... /var/tmp/testfile.txt
+HugePages_Total:      50
+hugepagesz=2M
+hugepages=50
+up 15 hours, 31 minutes
+```
+
+</details>
+
+### Good to know
+
+- **New workers get the configuration automatically.** `hcp-worker2` (chapter 16) had the test file right after installation.
+- **Autoscaling and rollouts:** If pods go `Pending` during a drain, the autoscaler may temporarily add a free agent. That's harmless.
+- **`spec.config` and `spec.tuningConfig` are lists.** A merge patch replaces the whole list, so include all ConfigMaps you want to keep.
+
+### Further reading
+
+- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+
+---
+
