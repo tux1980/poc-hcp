@@ -95,6 +95,7 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 | `01`–`02` | MCE operator and MCE instance |
 | `03`–`04` | Assisted Service and mirror configuration |
 | `05`–`07` | NMStateConfigs, InfraEnv, BareMetalHosts |
+| `06.clusterimageset-mirror.yaml` | Visible ClusterImageSets for the mirrored releases |
 | `08`–`09` | MetalLB on the management cluster |
 | `10.hostedcluster-live.json` | HostedCluster spec (without secrets) |
 | `11`–`13` | MetalLB and ingress inside the hosted cluster |
@@ -102,6 +103,7 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 | `15`–`16` | Mirrored catalog and CA bundles for the hosted cluster |
 | `17` | Example MachineConfig |
 | `18`–`19` | Additional worker `hcp-worker2` |
+| `20` | Tuned profile (hugepages) |
 | `kvm/` | libvirt definitions of the worker VMs |
 | `mirror/` | `registries.conf`, image content sources, CA certificates |
 | `sushy/` | sushy-tools (Redfish emulator) configuration |
