@@ -538,3 +538,22 @@ up 15 hours, 31 minutes
 
 ---
 
+
+## 21. References
+
+### Red Hat documentation
+
+- [Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+- [What are hosted control planes?](https://www.redhat.com/en/topics/containers/what-are-hosted-control-planes)
+
+### Red Hat Developer articles
+
+- [How hosted control planes are getting smarter about resource management](https://developers.redhat.com/articles/2026/02/26/how-hosted-control-planes-are-getting-smarter-about-resource-management)
+- [Demystify the architecture of OpenShift hosted control planes](https://developers.redhat.com/articles/2026/07/08/demystify-architecture-openshift-hosted-control-planes)
+- [Deploy hosted control planes with OpenShift Virtualization (Part 1)](https://developers.redhat.com/articles/2026/04/20/deploy-hosted-control-planes-openshift-virtualization)
+- [Deploy hosted control planes with OpenShift Virtualization: split hub (Part 2)](https://developers.redhat.com/articles/2026/04/27/deploy-hosted-control-planes-openshift-virtualization-split-hub)
+- [Deploy hosted control planes with OpenShift Virtualization: distributed hosting (Part 3)](https://developers.redhat.com/articles/2026/05/04/deploy-hosted-control-planes-openshift-virtualization-distributed-hosting)
+
+### Lab guide
+
+- [RHsyseng/hypershift-baremetal-lab (branch lab-4.18)](https://github.com/RHsyseng/hypershift-baremetal-lab)
