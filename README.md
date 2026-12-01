@@ -54,7 +54,7 @@ The hosted cluster itself only has worker nodes.
 
 ```text
 ┌──────────────────────────────────────────────────────┐
-│ **Management cluster (3 compact nodes)**                 │
+│ Management cluster (3 compact nodes)                 │
 │   MCE + ACM, HyperShift operator, Assisted Service   │
 │   Namespace "hosted-hosted":                         │
 │     etcd, kube-apiserver, controllers, ... (pods)    │
@@ -62,7 +62,7 @@ The hosted cluster itself only has worker nodes.
                  │  API (MetalLB IP), Konnectivity
                  ▼
 ┌──────────────────────────────────────────────────────┐
-│ **Hosted cluster "hosted": worker nodes only**           │
+│ Hosted cluster "hosted": worker nodes only           │
 │   hcp-worker0, hcp-worker1 (+ hcp-worker2 as spare)  │
 │   installed by the Assisted Installer via Redfish    │
 └──────────────────────────────────────────────────────┘
@@ -78,7 +78,7 @@ Benefits: less hardware per cluster, fast cluster creation, and central operatio
 - Everything disconnected: mirrored images, mirrored catalogs, local update service (OSUS)
 - Scaling (manual and automatic), MachineConfigs and Tuned profiles through NodePools
 
-We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/RHsyseng/hypershift-baremetal-lab)
+We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/RHsyseng/hypershift-baremetal-lab)  
 (branch `lab-4.18`) as a guide and adapted it to OCP 4.22 and a disconnected setup.
 
 ### Software versions
@@ -100,12 +100,11 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 | `03`–`04a` | Assisted Service and mirror configuration |
 | `04b` | Visible ClusterImageSets for the mirrored releases |
 | `05`–`07` | NMStateConfigs, InfraEnv, BareMetalHosts |
-| `04b.clusterimageset-mirror.yaml` | Visible ClusterImageSets for the mirrored releases |
 | `08`–`09` | MetalLB on the management cluster |
 | `10.hostedcluster-live.json` | HostedCluster spec (without secrets) |
 | `11`–`13` | MetalLB and ingress inside the hosted cluster |
 | `14` | ACM instance (MultiClusterHub) |
-| `15`–`16` | Mirrored catalog and CA bundles for the hosted cluster |
+| `15`–`16b` | Mirrored catalog and CA bundles for the hosted cluster |
 | `17` | Example MachineConfig |
 | `18`–`19` | Additional worker `hcp-worker2` |
 | `20` | Tuned profile (hugepages) |
@@ -117,7 +116,7 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 
 - [What are hosted control planes? (Red Hat)](https://www.redhat.com/en/topics/containers/what-are-hosted-control-planes)
 - [Demystify the architecture of OpenShift hosted control planes](https://developers.redhat.com/articles/2026/07/08/demystify-architecture-openshift-hosted-control-planes)
-- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)  
 ---
 
 ## 2. Lab Environment
@@ -399,7 +398,7 @@ spec:
 for v in $(skopeo list-tags --tls-verify=false \
     docker://quay.ocp.berlin.test:8447/openshift/release/openshift/release-images \
     | jq -r '.Tags[]' | grep -E '^4\.22\.[0-9]+-x86_64$' | sed 's/-x86_64//' | sort -V); do
-  IMG=(ocgetclusterimagesetimg{v}-x86-64-appsub -o jsonpath='{.spec.releaseImage}')
+  IMG=$(oc get clusterimageset img${v}-x86-64-appsub -o jsonpath='{.spec.releaseImage}')
   cat <<EOF >> 04b.clusterimageset-mirror.yaml
 ---
 apiVersion: hive.openshift.io/v1
