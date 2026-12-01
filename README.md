@@ -54,7 +54,7 @@ The hosted cluster itself only has worker nodes.
 
 ```text
 ┌──────────────────────────────────────────────────────┐
-│ Management cluster (3 compact nodes)                 │
+│ **Management cluster (3 compact nodes)**                 │
 │   MCE + ACM, HyperShift operator, Assisted Service   │
 │   Namespace "hosted-hosted":                         │
 │     etcd, kube-apiserver, controllers, ... (pods)    │
@@ -62,7 +62,7 @@ The hosted cluster itself only has worker nodes.
                  │  API (MetalLB IP), Konnectivity
                  ▼
 ┌──────────────────────────────────────────────────────┐
-│ Hosted cluster "hosted": worker nodes only           │
+│ **Hosted cluster "hosted": worker nodes only**           │
 │   hcp-worker0, hcp-worker1 (+ hcp-worker2 as spare)  │
 │   installed by the Assisted Installer via Redfish    │
 └──────────────────────────────────────────────────────┘
@@ -97,7 +97,8 @@ We used the official lab [RHsyseng/hypershift-baremetal-lab](https://github.com/
 | File / directory | Content |
 |---|---|
 | `01`–`02` | MCE operator and MCE instance |
-| `03`–`04` | Assisted Service and mirror configuration |
+| `03`–`04a` | Assisted Service and mirror configuration |
+| `04b` | Visible ClusterImageSets for the mirrored releases |
 | `05`–`07` | NMStateConfigs, InfraEnv, BareMetalHosts |
 | `06.clusterimageset-mirror.yaml` | Visible ClusterImageSets for the mirrored releases |
 | `08`–`09` | MetalLB on the management cluster |
