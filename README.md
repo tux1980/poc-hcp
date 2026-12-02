@@ -385,7 +385,8 @@ oc create configmap assisted-mirror-config -n multicluster-engine \
 ### Step 4: AgentServiceConfig
 
 File: `03.agentserviceconfig.yaml`. Differences to the connected lab: `storageClassName: netapp-nfs`,
-`osImages` from `http://192.168.60.1:8080`, `mirrorRegistryRef: assisted-mirror-config`, and `imageStorage`.
+`osImages` from `http://192.168.60.1:8080`, `mirrorRegistryRef: assisted-mirror-config`, and `imageStorage`.  
+Apply the mirror ConfigMap "04a.assisted-mirror-config.yaml" **first**. The AgentServiceConfig refers to it.
 
 ```bash
 oc --context mgmt apply -f 04a.assisted-mirror-config.yaml
@@ -395,7 +396,7 @@ oc --context mgmt wait agentserviceconfig/agent --for=condition=DeploymentsHealt
 
 ### Further reading
 
-- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+- [Red Hat Documentation: Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/5.0/html/hosted_control_planes/index)
 
 ---
 
