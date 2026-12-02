@@ -19,8 +19,8 @@ Real secrets (pull secret, kubeconfigs, etcd encryption keys) are **not** part o
 [tux1980/poc-berlin](https://github.com/tux1980/poc-berlin) (agent-based install, disconnected, Quay mirror, OSUS).
 
 **Legend:**
-- **[LAB]**: only needed because of this KVM lab
-- **[ENTERPRISE]**: relevant for real bare-metal and production environments
+- **[LAB]**: only needed because of this KVM lab. WE did this in our CoE in Mubich at Red Hat.
+- **[ENTERPRISE]**: relevant for the "real" prod env for customers. 
 
 ---
 
@@ -45,8 +45,7 @@ Real secrets (pull secret, kubeconfigs, etcd encryption keys) are **not** part o
 17. [OpenShift on OpenShift (KubeVirt Hosted Cluster)](#17-openshift-on-openshift-kubevirt-hosted-cluster)
 18. [Destroying a Hosted Cluster](#18-destroying-a-hosted-cluster)
 19. [Troubleshooting and Lessons Learned](#19-troubleshooting-and-lessons-learned)
-20. [Open Topics](#20-open-topics)
-21. [References](#21-references)
+20. [References](#21-references)
 
 ---
 
@@ -126,8 +125,10 @@ clusters from OCP 4.14 up to 5.0 (`hcp version` shows the supported list).
 | `mirror/` | `registries.conf`, image content sources, CA certificates |
 | `sushy/` | sushy-tools (Redfish emulator) configuration |
 
-Not in the repository (`.gitignore`): `pull-secret*.json`, `*kubeconfig*`, `10.hostedcluster.yaml`,
-`ocp-on-ocp/02.hostedcluster-kubevirt.yaml` (they contain secrets), RHCOS images and binaries.
+***Not in the repository (.gitignore):***  
+<br>
+`pull-secret*.json`, `*kubeconfig*`, `10.hostedcluster.yaml`,
+`ocp-on-ocp/02.hostedcluster-kubevirt.yaml` (they contain secrets!), RHCOS images and binaries.
 
 ### Further reading
 
@@ -141,7 +142,7 @@ Not in the repository (`.gitignore`): `pull-secret*.json`, `*kubeconfig*`, `10.h
 
 ### Bastion / KVM host `storm4`
 
-`storm4` is a RHEL 9 server. It runs:
+`storm4 in our CoE in Munich` is a RHEL 9 server. It runs:
 
 - the KVM virtual machines (management cluster and HCP workers)
 - the libvirt network `ocp-net` with dnsmasq (DNS for the lab)
@@ -150,7 +151,7 @@ Not in the repository (`.gitignore`): `pull-secret*.json`, `*kubeconfig*`, `10.h
 - sushy-tools as Redfish BMC (port `8000`)
 - chrony as NTP server for `192.168.60.0/24`
 
-### IP plan
+### IP Stuff
 
 The machine network is `192.168.60.0/24` on **VLAN 40**. The VLAN tag is set **inside** the nodes
 (bond0 → bond0.40). `storm4` reaches VLAN 40 through `virbr1.40` with explicit `/32` host routes.
@@ -266,7 +267,7 @@ oc --context mgmt get csv -n multicluster-engine -w | grep multicluster-engine
 ```
 
 **Pitfall:** With `source: redhat-operators`, the Subscription fails with `CatalogSourcesUnhealthy`.
-Always use your mirrored catalog.
+Always use your mirrored catalog - as mentioned, in our case: cs-redhat-operator-index-v4-22
 
 ### Step 3: Create the MCE instance
 
@@ -1207,46 +1208,128 @@ their disks are deleted.
 
 ## 19. Troubleshooting and Lessons Learned
 
-### Lessons learned
+### 19.1 Version inventory: who runs which version?
 
-| Topic | Lesson |
-|---|---|
-| Catalogs | Always use the mirrored catalog in Subscriptions; disable default sources in hosted clusters |
-| Signatures | The discovery ISO enforces Red Hat signatures for `registry.redhat.io` |
-| BMC | Assisted needs Redfish **virtual media**; IPMI isn't enough |
-| DNS | Test with `dig +tcp`; avoid forwarding loops; use `*.apps` wildcards |
-| Trust | CVO reads trust bundles at startup: restart it after changes |
-| Immutable settings | `spec.services`, `controllerAvailabilityPolicy`, `upgradeType`, capabilities |
-| HostedCluster | Put all disconnected settings into the rendered file before the first apply |
-| ClusterImageSets | Create your own (`-mirror`) with `releaseTag` |
-| KubeVirt | Mirror the boot image separately; NodePool changes create new VMs |
+OpenShift and the add-on operators have **independent version numbers**. MCE and ACM `5.0.x` are
+**not** OpenShift 5.0. They are the operator releases that support OpenShift 4.22.
 
-### Version inventory
+| Component | Where | Version (Dec 2026) |
+|---|---|---|
+| OpenShift (management cluster) | `mgmt` | 4.22.22 |
+| OpenShift (hosted clusters `hosted`, `kubevirt`) | `hosted-bm`, `hosted-kubevirt` | 4.22.22 |
+| Multicluster Engine (MCE) | `mgmt` | 5.0.0 |
+| Advanced Cluster Management (ACM) | `mgmt` | 5.0.0 |
+| HyperShift operator / `hcp` CLI | `mgmt` | from MCE 5.0.0, supports OCP 4.14 to 5.0 |
+
+The ClusterImageSets `img5.0.x-*-appsub` are **OpenShift releases MCE knows about**, not installed
+software. They are not in our mirror (see chapter 6).
 
 <details>
-<summary>Which component runs which version</summary>
+<summary>Commands to collect the version inventory</summary>
 
 ```bash
 for ctx in mgmt hosted-bm hosted-kubevirt; do
   echo "== $ctx: $(oc --context $ctx get clusterversion version -o jsonpath='{.status.desired.version}')"
 done
-oc --context mgmt get csv -A | grep -E 'multicluster-engine|advanced-cluster-management' | awk '{print $2, $NF}' | sort -u
-oc --context mgmt get deploy operator -n hypershift -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-oc --context mgmt get deploy capi-provider -n kubevirt-kubevirt -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-oc --context mgmt get crd kubevirtmachines.infrastructure.cluster.x-k8s.io -o jsonpath='{.spec.versions[*].name}{"\n"}'
-oc --context mgmt get packagemanifest multicluster-engine -n openshift-marketplace \
-  -o jsonpath='{range .status.channels[*]}{.name}: {.currentCSV}{"\n"}{end}'
+oc --context mgmt get csv -n multicluster-engine | grep multicluster-engine
+oc --context mgmt get csv -n open-cluster-management | grep advanced-cluster-management
+oc --context mgmt get hostedcluster -A
+hcp version
 ```
 
 </details>
 
-### Is a newer operator available upstream?
+**What should be updated?**
+
+| Option | Recommendation |
+|---|---|
+| Update OpenShift (mgmt or hosted) | **Not needed.** 4.22.22 is the latest release in `stable-4.22`. |
+| Update MCE / ACM to 5.0.1 | **Yes, later.** Mirror the new bundles with oc-mirror, apply the new catalog source, then let OLM update. A newer z-stream may also fix the KubeVirt issue in 19.3. |
+| Install OCP 5.0 hosted clusters | **No.** Not mirrored, and the support matrix must be checked first. |
+
+### 19.2 What is in the Quay mirror?
+
+<details>
+<summary>Search repositories, list tags and read bundle versions</summary>
 
 ```bash
-oc-mirror --v2 list operators --catalog=registry.redhat.io/redhat/redhat-operator-index:v4.22 --package=multicluster-engine
-oc-mirror --v2 list operators --catalog=registry.redhat.io/redhat/redhat-operator-index:v4.22 --package=advanced-cluster-management
+AUTH=/var/poc-berlin/auth.json
+QUAY=quay.ocp.berlin.test:8447
+
+# Find repositories
+podman search --tls-verify=false --authfile /var/poc-berlin/auth.json --limit 100 $QUAY/hypershift
+podman search --tls-verify=false --authfile /var/poc-berlin/auth.json --limit 100 $QUAY/mce-operator-bundle
+
+# Mirrored OpenShift releases
+skopeo list-tags --tls-verify=false --authfile /var/poc-berlin/auth.json \
+  docker://$QUAY/openshift/release/openshift/release-images | jq -r '.Tags[]' | sort -V
+
+# Operator bundle versions (oc-mirror often uses digest-based tags)
+REPO=$QUAY/openshift/release/multicluster-engine/mce-operator-bundle
+for t in $(skopeo list-tags --tls-verify=false --authfile AUTHdocker://REPO | jq -r '.Tags[]'); do
+  echo -n "$t -> "
+  skopeo inspect --tls-verify=false --authfile AUTHdocker://REPO:$t | jq -r '.Labels.version'
+done
+
+# Which channels and versions does the cluster catalog offer?
+oc --context mgmt get packagemanifest multicluster-engine -n openshift-marketplace \
+  -o jsonpath='{range .status.channels[*]}{.name}{"  "}{.currentCSV}{"\n"}{end}'
 ```
 
-Result (Dec 2026): MCE and ACM **5.0.1** upstream, only 5.0.0 in our mirror.
+</details>
 
-### What is in the Quay m
+### 19.3 Problems we hit and how we fixed them
+
+| # | Symptom | Cause | Fix | Type |
+|---|---|---|---|---|
+| 1 | Agents never register, log shows `A signature was required, but no signature exists` | RHCOS discovery ISO enforces Red Hat signatures for `registry.redhat.io`; signatures are not mirrored | `ignitionConfigOverride` in the InfraEnv with a relaxed `policy.json` (chapter 8). Better for production: mirror signatures. | ENTERPRISE |
+| 2 | Hosted `ingress` degraded, canary check times out | Canary lookup goes through the Konnectivity tunnel via **TCP**. CoreDNS forwarded TCP queries to dnsmasq, which looped back via NetworkManager's dnsmasq on `127.0.0.1` until all 20 TCP slots hung. | Static `/etc/resolv.conf` with the real upstream, `dns=none` in **every** NetworkManager `conf.d` file (chapter 12) | LAB |
+| 3 | DNS fix lost after some days | `localdns.conf` (read after `99-…` alphabetically) still set `dns=dnsmasq` | Change `dns=` in all files, verify with `NetworkManager --print-config` | LAB |
+| 4 | dnsmasq does not start after manual restart (`interface not set`) | libvirt starts it with `VIR_BRIDGE_NAME` | Start with `VIR_BRIDGE_NAME=virbr1 …`, store wildcards in the network XML | LAB |
+| 5 | `Not retrieving updates`, `x509: certificate signed by unknown authority` | CVO reads its trust bundle only at startup | Check `openshift-config-managed/trusted-ca-bundle`, then restart the CVO pod | ENTERPRISE |
+| 6 | Hosted CVO still does not trust OSUS | `additionalTrustBundle` is for image pulls only | Set `spec.configuration.proxy.trustedCA` in the HostedCluster (chapter 14) | ENTERPRISE |
+| 7 | Hosted cluster `Available=False`, waiting for `*-operators-catalog` | Default catalogs cannot be pulled offline | `spec.configuration.operatorhub.disableAllDefaultSources: true` | ENTERPRISE |
+| 8 | Wizard shows only `5.0.x` / `*-multi` releases | MCE resets labels on its own ClusterImageSets | Own ClusterImageSets with `visible` **and** `releaseTag` labels (chapter 6) | ENTERPRISE |
+| 9 | KubeVirt worker VMs cannot boot offline | RHCOS KubeVirt container disk is not in the release payload | Mirror it by digest (`additionalImages`), set `rootVolume.diskImage.containerDiskImage` in the NodePool | ENTERPRISE |
+| 10 | `cluster-proxy` addon `Unknown` | No `*.apps` wildcard, hub route `cluster-proxy-anp` not resolvable | DNS wildcard for the hub `*.apps` domain | ENTERPRISE |
+| 11 | `oc get subscription` returns `not found` after ACM install | ACM adds a second `Subscription` type | Use `subscriptions.operators.coreos.com` | ENTERPRISE |
+| 12 | Rendered HostedCluster has no secrets | Newer `hcp` omits them by default | `hcp … --render --render-sensitive` (file must not go to Git) | ENTERPRISE |
+| 13 | Console very slow after operator installs | Each new console plugin redeploys the console pods | Wait until the rollout is done, hard refresh the browser | LAB |
+| 14 | Patch removed a MachineConfig from the NodePool | `spec.config` / `spec.tuningConfig` are lists; a merge patch replaces them | Always list all ConfigMaps in the patch | ENTERPRISE |
+| 15 | NodePool `kubevirt` stuck at 3 of 2 nodes, console flips between Updating and Ready | **Known issue (MCE 5.0.0 + OCP 4.22.22):** `capi-provider` writes KubevirtMachine conditions with an empty message; the API server rejects every status update, so machines never become Ready and `Replace` rollouts never finish | Do not change the KubeVirt NodePool/HostedCluster; check a newer MCE z-stream; open a support case | LAB |
+
+### 19.4 Lessons learned
+
+- **Set everything at creation.** Several HostedCluster settings are immutable (see chapter 20). Day-2 patches also trigger NodePool rollouts.
+- **Test DNS with TCP, not only UDP** (`dig +tcp`). Konnectivity tunnels DNS over TCP.
+- **Check the effective trust bundle first**, then restart the consumer (CVO). The configuration is often already correct.
+- **Know which object you look at:** a Node can be `Ready` while its CAPI Machine is not.
+- **Node `AGE` is not uptime.** It does not change after a reboot. Use `uptime` on the node.
+- **`InPlace` vs. `Replace`:** bare metal uses `InPlace` (reboot), KubeVirt defaults to `Replace` (new VMs, needs spare capacity).
+- **Edit the README in one place only** (here: storm4), to avoid Git conflicts.
+
+---
+
+## 20. References
+
+### Red Hat documentation
+
+- [Hosted control planes (OCP 4.22)](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/hosted_control_planes/index)
+- [What are hosted control planes? (Red Hat topic page)](https://www.redhat.com/en/topics/containers/what-are-hosted-control-planes)
+
+### Red Hat Developer articles
+
+- [How hosted control planes are getting smarter about resource management](https://developers.redhat.com/articles/2026/02/26/how-hosted-control-planes-are-getting-smarter-about-resource-management)
+- [Demystify the architecture of OpenShift hosted control planes](https://developers.redhat.com/articles/2026/07/08/demystify-architecture-openshift-hosted-control-planes)
+- [Deploy hosted control planes with OpenShift Virtualization (Part 1)](https://developers.redhat.com/articles/2026/04/20/deploy-hosted-control-planes-openshift-virtualization)
+- [Deploy hosted control planes with OpenShift Virtualization: split hub (Part 2)](https://developers.redhat.com/articles/2026/04/27/deploy-hosted-control-planes-openshift-virtualization-split-hub)
+- [Deploy hosted control planes with OpenShift Virtualization: distributed hosting (Part 3)](https://developers.redhat.com/articles/2026/05/04/deploy-hosted-control-planes-openshift-virtualization-distributed-hosting)
+
+### Lab guide and upstream
+
+- [RHsyseng/hypershift-baremetal-lab (branch lab-4.18)](https://github.com/RHsyseng/hypershift-baremetal-lab), the lab we followed and adapted to OCP 4.22 and a disconnected setup
+- [HyperShift upstream documentation](https://hypershift-docs.netlify.app), referenced by the lab guide
+
+### Related repository
+
+- [tux1980/poc-berlin](https://github.com/tux1980/poc-berlin): the disconnected management cluster used here (agent-based install, Quay mirror, OSUS, OpenShift Virtualization)
