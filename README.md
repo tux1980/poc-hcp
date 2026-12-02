@@ -1306,7 +1306,6 @@ oc --context mgmt get packagemanifest multicluster-engine -n openshift-marketpla
 - **Know which object you look at:** a Node can be `Ready` while its CAPI Machine is not.
 - **Node `AGE` is not uptime.** It does not change after a reboot. Use `uptime` on the node.
 - **`InPlace` vs. `Replace`:** bare metal uses `InPlace` (reboot), KubeVirt defaults to `Replace` (new VMs, needs spare capacity).
-- **Edit the README in one place only** (here: storm4), to avoid Git conflicts.
 
 ---
 
