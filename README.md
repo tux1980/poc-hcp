@@ -348,6 +348,15 @@ Test from a cluster node (not from storm4): `curl -sI http://192.168.60.1:8080/<
 
 ### Step 3: Mirror configuration
 
+**Why a separate mirror config?** 
+<br>
+The discovery ISO boots hosts that are not part of any cluster!
+ImageDigestMirrorSets are applied by the Machine Config Operator ONLY to nodes of their own cluster,
+so the discovery agent never sees them. The ConfigMap is baked into the ISO in "04a.assisted-mirror-config.yaml".  
+<br>
+It maps repository prefixes, not versions, so you only need to rebuild it when a new source registry
+is needed during discovery. New releases or operator versions don't require a change.  
+
 File: `04a.assisted-mirror-config.yaml`, built from the cluster's ImageDigestMirrorSets
 (`mirror/registries.conf`) and the Quay CA (`mirror/ca-bundle.crt`). The key names `registries.conf`
 and `ca-bundle.crt` are required.
