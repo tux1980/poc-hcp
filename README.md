@@ -1265,11 +1265,10 @@ skopeo list-tags --tls-verify=false --authfile /var/poc-berlin/auth.json \
   docker://$QUAY/openshift/release/openshift/release-images | jq -r '.Tags[]' | sort -V
 
 # Operator bundle versions (oc-mirror often uses digest-based tags)
+QUAY=quay.ocp.berlin.test:8447
+AUTH=${XDG_RUNTIME_DIR}/containers/auth.json
 REPO=$QUAY/openshift/release/multicluster-engine/mce-operator-bundle
-for t in $(skopeo list-tags --tls-verify=false --authfile AUTHdocker://REPO | jq -r '.Tags[]'); do
-  echo -n "$t -> "
-  skopeo inspect --tls-verify=false --authfile AUTHdocker://REPO:$t | jq -r '.Labels.version'
-done
+skopeo list-tags --tls-verify=false --authfile "$AUTH" docker://$REPO
 
 # Which channels and versions does the cluster catalog offer?
 oc --context mgmt get packagemanifest multicluster-engine -n openshift-marketplace \
